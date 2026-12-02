@@ -43,9 +43,10 @@ jobs:
 
       - name: Clone OpenWrt Latest 25.12 Release Tag
         run: |
-          LATEST_TAG=$(git ls-remote --tags --refs$REPO_URL 'refs/tags/v25.12.*' | awk -F'/' '{print $3}' | sort -V | tail -n 1)
-          echo "自动匹配到最新官方正式版标签: $LATEST_TAG"
-          git clone --depth=1 -b "$LATEST_TAG" $REPO_URL openwrt
+          LATEST_TAG=$(git ls-remote --tags --refs "$REPO_URL" 'refs/tags/v25.12.*' | awk -F'/' '{print $3}' | sort -V | tail -n 1)
+          TARGET_REF="${LATEST_TAG:-$REPO_BRANCH}"
+          echo "自动匹配到目标版本/分支: $TARGET_REF"
+          git clone --depth=1 -b "$TARGET_REF" "$REPO_URL" openwrt
           cd openwrt
           # 注入 Passwall 官方源（置于 feeds 顶部以优先解析依赖）
           sed -i '1i src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default

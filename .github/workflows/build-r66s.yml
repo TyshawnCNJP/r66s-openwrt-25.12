@@ -138,7 +138,7 @@ jobs:
           CONFIG_PACKAGE_luci-theme-argon=y
           EOF
 
-          # 预置：强制中文并清缓存、移除 br-lan 保持独立物理网口、旁路由静态网络、防火墙动态伪装
+          # 预置：强制中文并清缓存、双网口合并 br-lan 网桥、旁路由静态网络、防火墙动态伪装
           mkdir -p files/etc/uci-defaults
           cat << 'EOF' > files/etc/uci-defaults/99-custom-network
           #!/bin/sh
@@ -148,13 +148,20 @@ jobs:
           uci commit luci
           rm -rf /tmp/luci-indexcache /tmp/luci-modulecache
 
-          # 2. 独立物理网口配置：删除 wan/wan6 与 br-lan 网桥，保留纯粹的 eth0 / eth1 物理设备
+          # 2. 双口合桥配置：删除默认 wan/wan6，重建干净的 br-lan 纳管 eth0 与 eth1
           uci -q delete network.wan
           uci -q delete network.wan6
           while uci -q get network.@device[0] >/dev/null 2>&1; do
             uci -q delete network.@device[0]
           done
-          uci set network.lan.device='eth1'
+
+          uci set network.br_lan=device
+          uci set network.br_lan.name='br-lan'
+          uci set network.br_lan.type='bridge'
+          uci add_list network.br_lan.ports='eth0'
+          uci add_list network.br_lan.ports='eth1'
+
+          uci set network.lan.device='br-lan'
 
           # 3. 旁路由静态网络配置（匹配华硕主路由 192.168.50.1）
           uci set network.lan.proto='static'
@@ -176,11 +183,25 @@ jobs:
           uci set dhcp.lan.ndp='disabled'
           uci commit dhcp
 
-          # 6. 开启 LAN 区域 IP 动态伪装（避免单臂旁路由异步路由丢包）
+          # 6. 开启 LAN 区域 IP 动态伪装（避免旁路由异步路由丢包）
           uci set firewall.@zone[0].masq='1'
           uci commit firewall
 
-          # 7. 设置 eth1 指示灯（0号灯常亮表示连接，1号灯闪烁表示数据活动）
+          # 7. 绑定 eth0 与 eth1 双网口指示灯（连接常亮、数据闪烁）
+          uci set system.led_eth0_link=led
+          uci set system.led_eth0_link.name='eth0-link'
+          uci set system.led_eth0_link.sysfs='enP2p33s0-0::wan'
+          uci set system.led_eth0_link.trigger='netdev'
+          uci set system.led_eth0_link.dev='eth0'
+          uci set system.led_eth0_link.mode='link'
+
+          uci set system.led_eth0_act=led
+          uci set system.led_eth0_act.name='eth0-act'
+          uci set system.led_eth0_act.sysfs='enP2p33s0-1::wan'
+          uci set system.led_eth0_act.trigger='netdev'
+          uci set system.led_eth0_act.dev='eth0'
+          uci set system.led_eth0_act.mode='tx rx'
+
           uci set system.led_eth1_link=led
           uci set system.led_eth1_link.name='eth1-link'
           uci set system.led_eth1_link.sysfs='enP1p17s0-0::lan'

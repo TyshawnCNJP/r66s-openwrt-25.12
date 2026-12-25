@@ -57,6 +57,12 @@ jobs:
         working-directory: openwrt
         run: |
           ./scripts/feeds update -a
+          # The current Passwall Xray package requires Go 1.27, while 25.12
+          # ships Go 1.26. Replace only the Go feed with the packages mainline.
+          rm -rf feeds/packages/lang/golang
+          git clone --depth=1 https://github.com/openwrt/packages.git /tmp/openwrt-packages
+          cp -a /tmp/openwrt-packages/lang/golang feeds/packages/lang/golang
+          rm -rf /tmp/openwrt-packages
           ./scripts/feeds install -a
 
       - name: Configure R66S image and first boot defaults
